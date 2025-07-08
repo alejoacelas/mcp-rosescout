@@ -148,18 +148,61 @@ export class MyMCP extends McpAgent {
 	}
 }
 
+// CORS headers for cross-origin requests
+const corsHeaders = {
+	'Access-Control-Allow-Origin': '*',
+	'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+	'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+	'Access-Control-Max-Age': '86400',
+};
+
 export default {
 	fetch(request: Request, env: Env, ctx: ExecutionContext) {
 		const url = new URL(request.url);
 
+		// Handle CORS preflight requests
+		if (request.method === 'OPTIONS') {
+			return new Response(null, { 
+				status: 200,
+				headers: corsHeaders
+			});
+		}
+
 		if (url.pathname === "/sse" || url.pathname === "/sse/message") {
-			return MyMCP.serveSSE("/sse").fetch(request, env, ctx);
+			const response = MyMCP.serveSSE("/sse").fetch(request, env, ctx);
+			// Add CORS headers to the response
+			return response.then(res => {
+				const newHeaders = new Headers(res.headers);
+				Object.entries(corsHeaders).forEach(([key, value]) => {
+					newHeaders.set(key, value);
+				});
+				return new Response(res.body, {
+					status: res.status,
+					statusText: res.statusText,
+					headers: newHeaders
+				});
+			});
 		}
 
 		if (url.pathname === "/mcp") {
-			return MyMCP.serve("/mcp").fetch(request, env, ctx);
+			const response = MyMCP.serve("/mcp").fetch(request, env, ctx);
+			// Add CORS headers to the response
+			return response.then(res => {
+				const newHeaders = new Headers(res.headers);
+				Object.entries(corsHeaders).forEach(([key, value]) => {
+					newHeaders.set(key, value);
+				});
+				return new Response(res.body, {
+					status: res.status,
+					statusText: res.statusText,
+					headers: newHeaders
+				});
+			});
 		}
 
-		return new Response("Not found", { status: 404 });
+		return new Response("Not found", { 
+			status: 404,
+			headers: corsHeaders
+		});
 	},
 };
