@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getEpmcPublicationsByOrcid, EpmcConfig, defaultEpmcConfig } from "./services/epmc.js";
 import { getNIHGrantsByPIName, getNIHGrantsByOrganization, getNIHGrantByNumber, NIHConfig, defaultNIHConfig } from "./services/nih.js";
+import { getOrcidProfile, OrcidConfig, defaultOrcidConfig } from "./services/orcid.js";
 
 // Define our MCP agent with tools
 export class MyMCP extends McpAgent {
@@ -131,6 +132,260 @@ export class MyMCP extends McpAgent {
 							{
 								type: "text",
 								text: `Error getting publication details: ${error instanceof Error ? error.message : String(error)}`,
+							},
+						],
+					};
+				}
+			}
+		);
+
+		// NIH Reporter search by PI name tool
+		this.server.tool(
+			"search_nih_grants_by_pi_name",
+			{
+				pi_name: z.string().describe("Principal Investigator name to search for (e.g., 'John Smith')"),
+				max_results: z.number().optional().default(20).describe("Maximum number of results to return (default: 20)"),
+			},
+			async ({ pi_name, max_results }) => {
+				try {
+					const config: NIHConfig = defaultNIHConfig;
+					
+					const grants = await getNIHGrantsByPIName(
+						pi_name,
+						max_results || 20,
+						config
+					);
+
+					return {
+						content: [
+							{
+								type: "text",
+								text: JSON.stringify({
+									pi_name,
+									grant_count: grants.length,
+									grants: grants.map(grant => ({
+										id: grant.id,
+										title: grant.title,
+										funder: grant.funder,
+										year: grant.year,
+										amount: grant.amount,
+										currency: grant.currency,
+										start_date: grant.start_date,
+										end_date: grant.end_date,
+										recipient: grant.recipient,
+										principal_investigators: grant.principal_investigators,
+										abstract: grant.abstract?.substring(0, 300) + "...", // Truncate for display
+										keywords: grant.keywords.slice(0, 10), // First 10 keywords
+										is_active: grant.is_active,
+										award_type: grant.award_type
+									}))
+								}, null, 2)
+							}
+						],
+					};
+				} catch (error) {
+					return {
+						content: [
+							{
+								type: "text",
+								text: `Error searching NIH grants by PI name: ${error instanceof Error ? error.message : String(error)}`,
+							},
+						],
+					};
+				}
+			}
+		);
+
+		// NIH Reporter search by organization tool
+		this.server.tool(
+			"search_nih_grants_by_organization",
+			{
+				org_name: z.string().describe("Organization name to search for (e.g., 'Harvard University')"),
+				max_results: z.number().optional().default(20).describe("Maximum number of results to return (default: 20)"),
+			},
+			async ({ org_name, max_results }) => {
+				try {
+					const config: NIHConfig = defaultNIHConfig;
+					
+					const grants = await getNIHGrantsByOrganization(
+						org_name,
+						max_results || 20,
+						config
+					);
+
+					return {
+						content: [
+							{
+								type: "text",
+								text: JSON.stringify({
+									org_name,
+									grant_count: grants.length,
+									grants: grants.map(grant => ({
+										id: grant.id,
+										title: grant.title,
+										funder: grant.funder,
+										year: grant.year,
+										amount: grant.amount,
+										currency: grant.currency,
+										start_date: grant.start_date,
+										end_date: grant.end_date,
+										recipient: grant.recipient,
+										principal_investigators: grant.principal_investigators,
+										abstract: grant.abstract?.substring(0, 300) + "...", // Truncate for display
+										keywords: grant.keywords.slice(0, 10), // First 10 keywords
+										is_active: grant.is_active,
+										award_type: grant.award_type
+									}))
+								}, null, 2)
+							}
+						],
+					};
+				} catch (error) {
+					return {
+						content: [
+							{
+								type: "text",
+								text: `Error searching NIH grants by organization: ${error instanceof Error ? error.message : String(error)}`,
+							},
+						],
+					};
+				}
+			}
+		);
+
+		// NIH Reporter get grant by number tool
+		this.server.tool(
+			"get_nih_grant_by_number",
+			{
+				project_number: z.string().describe("NIH project number to search for (e.g., '1R01CA123456-01')"),
+			},
+			async ({ project_number }) => {
+				try {
+					const config: NIHConfig = defaultNIHConfig;
+					
+					const grant = await getNIHGrantByNumber(
+						project_number,
+						config
+					);
+
+					if (!grant) {
+						return {
+							content: [
+								{
+									type: "text",
+									text: `No grant found for project number: ${project_number}`,
+								},
+							],
+						};
+					}
+
+					return {
+						content: [
+							{
+								type: "text",
+								text: JSON.stringify({
+									project_number,
+									grant: {
+										id: grant.id,
+										title: grant.title,
+										funder: grant.funder,
+										year: grant.year,
+										amount: grant.amount,
+										currency: grant.currency,
+										start_date: grant.start_date,
+										end_date: grant.end_date,
+										recipient: grant.recipient,
+										principal_investigators: grant.principal_investigators,
+										abstract: grant.abstract,
+										keywords: grant.keywords,
+										description: grant.description,
+										is_active: grant.is_active,
+										award_type: grant.award_type
+									}
+								}, null, 2)
+							}
+						],
+					};
+				} catch (error) {
+					return {
+						content: [
+							{
+								type: "text",
+								text: `Error getting NIH grant by number: ${error instanceof Error ? error.message : String(error)}`,
+							},
+						],
+					};
+				}
+			}
+		);
+
+		// ORCID profile tool
+		this.server.tool(
+			"get_orcid_profile",
+			{
+				orcid_id: z.string().describe("ORCID ID to get profile for (e.g., '0000-0002-1825-0097')"),
+			},
+			async ({ orcid_id }) => {
+				try {
+					const config: OrcidConfig = defaultOrcidConfig;
+					
+					const profile = await getOrcidProfile(orcid_id, config);
+
+					return {
+						content: [
+							{
+								type: "text",
+								text: JSON.stringify({
+									orcid_id,
+									profile: {
+										researcher_id: profile.researcherId,
+										description: profile.description,
+										external_references: profile.externalReferences,
+										educations: profile.educations.map(edu => ({
+											organization: edu.organization.name,
+											department: edu.departmentName,
+											role: edu.roleTitle,
+											start_date: edu.startDate,
+											end_date: edu.endDate,
+											location: edu.organization.address ? {
+												city: edu.organization.address.city,
+												region: edu.organization.address.region,
+												country: edu.organization.address.country
+											} : undefined
+										})),
+										employments: profile.employments.map(emp => ({
+											organization: emp.organization.name,
+											department: emp.departmentName,
+											role: emp.roleTitle,
+											start_date: emp.startDate,
+											end_date: emp.endDate,
+											location: emp.organization.address ? {
+												city: emp.organization.address.city,
+												region: emp.organization.address.region,
+												country: emp.organization.address.country
+											} : undefined
+										})),
+										publications: profile.publications.map(pub => ({
+											title: pub.title,
+											journal: pub.journalName,
+											publication_date: pub.publicationDate,
+											doi: pub.doi,
+											source: pub.source
+										})),
+										publication_count: profile.publications.length,
+										education_count: profile.educations.length,
+										employment_count: profile.employments.length
+									}
+								}, null, 2)
+							}
+						],
+					};
+				} catch (error) {
+					return {
+						content: [
+							{
+								type: "text",
+								text: `Error getting ORCID profile: ${error instanceof Error ? error.message : String(error)}`,
 							},
 						],
 					};
