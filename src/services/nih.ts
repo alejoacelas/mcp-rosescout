@@ -71,9 +71,9 @@ const NIHProjectSchema = z.object({
   agency_ic_fundings: z.array(NIHAgencySchema).optional().nullable(), // Can be null
   cong_dist: z.string().optional(),
   project_terms: z.string().optional(),
-  pref_terms: z.string().optional(),
+  pref_terms: z.string().optional().nullable(), // Can be null
   abstract_text: z.string().optional(),
-  phr_text: z.string().optional(),
+  phr_text: z.string().optional().nullable(), // Can be null
   spending_cats: z.array(z.object({
     code: z.string().optional(),
     name: z.string().optional(),
@@ -88,7 +88,7 @@ const NIHProjectSchema = z.object({
     srgFlex: z.string().optional(),
     srgName: z.string().optional(),
   }).optional(),
-  subproject_id: z.number().optional().nullable(), // Can be null
+  subproject_id: z.union([z.number(), z.string()]).optional().nullable(), // Can be number, string, or null
   total_cost: z.number().optional(),
   total_cost_sub_project: z.number().optional(),
 });

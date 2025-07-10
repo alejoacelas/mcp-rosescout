@@ -4,6 +4,11 @@ import { z } from "zod";
 import { getEpmcPublicationsByOrcid, EpmcConfig, defaultEpmcConfig } from "./services/epmc.js";
 import { getNIHGrantsByPIName, getNIHGrantsByOrganization, getNIHGrantByNumber, NIHConfig, defaultNIHConfig } from "./services/nih.js";
 import { getOrcidProfile, OrcidConfig, defaultOrcidConfig } from "./services/orcid.js";
+import { GoogleMapsService } from "./services/maps.js";
+import { ScreeningListService } from "./services/screening.js";
+
+// Store environment globally for tool access
+let globalEnv: Env | undefined;
 
 // Define our MCP agent with tools
 export class MyMCP extends McpAgent {
@@ -11,6 +16,10 @@ export class MyMCP extends McpAgent {
 		name: "MCP RoseScout - Background Check Tools",
 		version: "1.0.0",
 	});
+
+	static setEnv(env: Env) {
+		globalEnv = env;
+	}
 
 	async init() {
 		// EuropePMC search by ORCID tool
@@ -393,6 +402,147 @@ export class MyMCP extends McpAgent {
 			}
 		);
 
+		// Google Maps - Get coordinates tool
+		this.server.tool(
+			"get_coordinates",
+			{
+				address: z.string().describe("Address to geocode (e.g., '1600 Amphitheatre Parkway, Mountain View, CA')"),
+			},
+			async ({ address }) => {
+				try {
+					const apiKey = globalEnv?.GOOGLE_MAPS_API_KEY || "";
+					const mapsService = new GoogleMapsService(apiKey);
+					const coordinates = await mapsService.getCoordinates(address);
+
+					return {
+						content: [
+							{
+								type: "text",
+								text: JSON.stringify({
+									address,
+									coordinates: {
+										latitude: coordinates.latitude,
+										longitude: coordinates.longitude,
+										formatted_address: coordinates.formatted_address
+									}
+								}, null, 2)
+							}
+						],
+					};
+				} catch (error) {
+					return {
+						content: [
+							{
+								type: "text",
+								text: `Error getting coordinates: ${error instanceof Error ? error.message : String(error)}`,
+							},
+						],
+					};
+				}
+			}
+		);
+
+		// Google Maps - Calculate distance tool
+		this.server.tool(
+			"calculate_distance",
+			{
+				origin_address: z.string().describe("Starting address"),
+				destination_address: z.string().describe("Destination address"),
+			},
+			async ({ origin_address, destination_address }) => {
+				try {
+					const apiKey = this.env?.GOOGLE_MAPS_API_KEY || "";
+					const mapsService = new GoogleMapsService(apiKey);
+					const distance = await mapsService.calculateDistance(origin_address, destination_address);
+
+					return {
+						content: [
+							{
+								type: "text",
+								text: JSON.stringify({
+									origin_address: distance.origin_address,
+									destination_address: distance.destination_address,
+									distance: {
+										kilometers: distance.distance_km,
+										text: distance.distance_text,
+										duration: distance.duration,
+										duration_seconds: distance.duration_seconds
+									}
+								}, null, 2)
+							}
+						],
+					};
+				} catch (error) {
+					return {
+						content: [
+							{
+								type: "text",
+								text: `Error calculating distance: ${error instanceof Error ? error.message : String(error)}`,
+							},
+						],
+					};
+				}
+			}
+		);
+
+		// Screening List - Search tool
+		this.server.tool(
+			"search_screening_list",
+			{
+				name: z.string().optional().describe("Company name, person name, or entity name to search for"),
+				countries: z.string().optional().describe("ISO alpha-2 country code(s) to filter results (e.g., 'CN', 'RU', 'IR')"),
+				city: z.string().optional().describe("City name to filter results"),
+				state: z.string().optional().describe("State/province name to filter results"),
+			},
+			async ({ name, countries, city, state }) => {
+				try {
+					const apiKey = this.env?.CONSOLIDATED_SCREENING_LIST_API_KEY || "";
+					const screeningService = new ScreeningListService(apiKey);
+					const results = await screeningService.search({
+						name,
+						countries,
+						city,
+						state
+					});
+
+					return {
+						content: [
+							{
+								type: "text",
+								text: JSON.stringify({
+									search_parameters: {
+										name,
+										countries,
+										city,
+										state
+									},
+									total_returned: results.total,
+									results: results.results.map(entity => ({
+										name: entity.name,
+										alt_names: entity.alt_names,
+										source: entity.source,
+										addresses: entity.addresses,
+										programs: entity.programs,
+										remarks: entity.remarks,
+										source_list_url: entity.source_list_url
+									}))
+								}, null, 2)
+							}
+						],
+					};
+				} catch (error) {
+					return {
+						content: [
+							{
+								type: "text",
+								text: `Error searching screening list: ${error instanceof Error ? error.message : String(error)}`,
+							},
+						],
+					};
+				}
+			}
+		);
+
 		// Simple addition tool (kept for backward compatibility)
 		this.server.tool(
 			"add",
@@ -425,7 +575,8 @@ export default {
 		}
 
 		if (url.pathname === "/sse" || url.pathname === "/sse/message") {
-			const response = MyMCP.serveSSE("/sse").fetch(request, env, ctx);
+			const mcpInstance = new MyMCP(env);
+			const response = mcpInstance.serveSSE("/sse").fetch(request, env, ctx);
 			// Add CORS headers to the response
 			return response.then(res => {
 				const newHeaders = new Headers(res.headers);
@@ -441,7 +592,8 @@ export default {
 		}
 
 		if (url.pathname === "/mcp") {
-			const response = MyMCP.serve("/mcp").fetch(request, env, ctx);
+			const mcpInstance = new MyMCP(env);
+			const response = mcpInstance.serve("/mcp").fetch(request, env, ctx);
 			// Add CORS headers to the response
 			return response.then(res => {
 				const newHeaders = new Headers(res.headers);
