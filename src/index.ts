@@ -7,19 +7,12 @@ import { getOrcidProfile, OrcidConfig, defaultOrcidConfig } from "./services/orc
 import { GoogleMapsService } from "./services/maps.js";
 import { ScreeningListService } from "./services/screening.js";
 
-// Store environment globally for tool access
-let globalEnv: Env | undefined;
-
 // Define our MCP agent with tools
 export class MyMCP extends McpAgent {
 	server = new McpServer({
 		name: "MCP RoseScout - Background Check Tools",
 		version: "1.0.0",
 	});
-
-	static setEnv(env: Env) {
-		globalEnv = env;
-	}
 
 	async init() {
 		// EuropePMC search by ORCID tool
@@ -410,8 +403,7 @@ export class MyMCP extends McpAgent {
 			},
 			async ({ address }) => {
 				try {
-					const apiKey = globalEnv?.GOOGLE_MAPS_API_KEY || "";
-					const mapsService = new GoogleMapsService(apiKey);
+					const mapsService = new GoogleMapsService(process.env.GOOGLE_MAPS_API_KEY || "");
 					const coordinates = await mapsService.getCoordinates(address);
 
 					return {
@@ -451,8 +443,7 @@ export class MyMCP extends McpAgent {
 			},
 			async ({ origin_address, destination_address }) => {
 				try {
-					const apiKey = this.env?.GOOGLE_MAPS_API_KEY || "";
-					const mapsService = new GoogleMapsService(apiKey);
+					const mapsService = new GoogleMapsService(process.env.GOOGLE_MAPS_API_KEY || "");
 					const distance = await mapsService.calculateDistance(origin_address, destination_address);
 
 					return {
@@ -496,8 +487,7 @@ export class MyMCP extends McpAgent {
 			},
 			async ({ name, countries, city, state }) => {
 				try {
-					const apiKey = this.env?.CONSOLIDATED_SCREENING_LIST_API_KEY || "";
-					const screeningService = new ScreeningListService(apiKey);
+					const screeningService = new ScreeningListService(process.env.CONSOLIDATED_SCREENING_LIST_API_KEY || "");
 					const results = await screeningService.search({
 						name,
 						countries,
@@ -575,8 +565,7 @@ export default {
 		}
 
 		if (url.pathname === "/sse" || url.pathname === "/sse/message") {
-			const mcpInstance = new MyMCP(env);
-			const response = mcpInstance.serveSSE("/sse").fetch(request, env, ctx);
+			const response = MyMCP.serveSSE("/sse").fetch(request, env, ctx);
 			// Add CORS headers to the response
 			return response.then(res => {
 				const newHeaders = new Headers(res.headers);
@@ -592,8 +581,7 @@ export default {
 		}
 
 		if (url.pathname === "/mcp") {
-			const mcpInstance = new MyMCP(env);
-			const response = mcpInstance.serve("/mcp").fetch(request, env, ctx);
+			const response = MyMCP.serve("/mcp").fetch(request, env, ctx);
 			// Add CORS headers to the response
 			return response.then(res => {
 				const newHeaders = new Headers(res.headers);
