@@ -28,7 +28,9 @@
 	},
 	"observability": {
 		"enabled": true
-	}
+	},
+	"vars": {
+	},
 	/**
 	 * Smart Placement
 	 * Docs: https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement

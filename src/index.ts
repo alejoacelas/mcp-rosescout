@@ -1,33 +1,34 @@
 import { McpAgent } from "agents/mcp";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { getEpmcPublicationsByOrcid, EpmcConfig, defaultEpmcConfig } from "./services/epmc";
+import { getNIHGrantsByPIName, getNIHGrantsByOrganization, getNIHGrantByNumber, NIHConfig, defaultNIHConfig } from "./services/nih";
+import { getOrcidProfile, OrcidConfig, defaultOrcidConfig } from "./services/orcid";
+import { GoogleMapsService } from "./services/maps";
+import { ScreeningListService } from "./services/screening";
 import { z } from "zod";
-import { getEpmcPublicationsByOrcid, EpmcConfig, defaultEpmcConfig } from "./services/epmc.js";
-import { getNIHGrantsByPIName, getNIHGrantsByOrganization, getNIHGrantByNumber, NIHConfig, defaultNIHConfig } from "./services/nih.js";
-import { getOrcidProfile, OrcidConfig, defaultOrcidConfig } from "./services/orcid.js";
-import { GoogleMapsService } from "./services/maps.js";
-import { ScreeningListService } from "./services/screening.js";
 
 // Define our MCP agent with tools
-export class MyMCP extends McpAgent {
+export class MyMCP extends McpAgent<Env> {
 	server = new McpServer({
-		name: "MCP RoseScout - Background Check Tools",
+		name: "Authless Calculator",
 		version: "1.0.0",
 	});
-
-	// Store environment variables for tool access
-	static workerEnv: any = null;
 
 	async init() {
 		// EuropePMC search by ORCID tool
 		this.server.tool(
 			"search_epmc_by_orcid",
+			`Search EuropePMC publications by ORCID.
+			
+			Notes:
+			* Not all papers by an author are indexed by their ORCID.
+			`,
 			{
 				orcid_id: z.string().describe("ORCID ID to search for publications (e.g., 0000-0002-1825-0097)"),
-				max_results: z.number().optional().default(20).describe("Maximum number of results to return (default: 20)"),
+				max_results: z.number().optional().default(100).describe("Maximum number of results to return (default: 100)"),
 			},
 			async ({ orcid_id, max_results }) => {
 				try {
-					// Use default config (environment variables would be handled by Cloudflare Workers)
 					const config: EpmcConfig = defaultEpmcConfig;
 
 					const publications = await getEpmcPublicationsByOrcid(
@@ -83,6 +84,7 @@ export class MyMCP extends McpAgent {
 		// Get publication details tool
 		this.server.tool(
 			"get_publication_details",
+			`Get details of a publication obtained from the search_epmc_by_orcid tool.`,
 			{
 				orcid_id: z.string().describe("ORCID ID to search for publications"),
 				publication_index: z.number().describe("Index of the publication to get details for (0-based)"),
@@ -147,6 +149,11 @@ export class MyMCP extends McpAgent {
 		// NIH Reporter search by PI name tool
 		this.server.tool(
 			"search_nih_grants_by_pi_name",
+			`Search NIH grants from the NIH Reporter API by Principal Investigator name.
+
+			Notes:
+			* The tool is under development. It may not return all grants.
+			`,
 			{
 				pi_name: z.string().describe("Principal Investigator name to search for (e.g., 'John Smith')"),
 				max_results: z.number().optional().default(20).describe("Maximum number of results to return (default: 20)"),
@@ -204,6 +211,11 @@ export class MyMCP extends McpAgent {
 		// NIH Reporter search by organization tool
 		this.server.tool(
 			"search_nih_grants_by_organization",
+			`Search NIH grants from the NIH Reporter API by organization name.
+			
+			Notes:
+			* The tool is under development. It may not return all grants.
+			`,
 			{
 				org_name: z.string().describe("Organization name to search for (e.g., 'Harvard University')"),
 				max_results: z.number().optional().default(20).describe("Maximum number of results to return (default: 20)"),
@@ -261,6 +273,11 @@ export class MyMCP extends McpAgent {
 		// NIH Reporter get grant by number tool
 		this.server.tool(
 			"get_nih_grant_by_number",
+			`Get details of a NIH grant from the NIH Reporter API by project number.
+			
+			Notes:
+			* The tool is under development. It may not return all grants.
+			`,
 			{
 				project_number: z.string().describe("NIH project number to search for (e.g., '1R01CA123456-01')"),
 			},
@@ -327,6 +344,7 @@ export class MyMCP extends McpAgent {
 		// ORCID profile tool
 		this.server.tool(
 			"get_orcid_profile",
+			`Get profile of an ORCID from the ORCID API.`,
 			{
 				orcid_id: z.string().describe("ORCID ID to get profile for (e.g., '0000-0002-1825-0097')"),
 			},
@@ -401,26 +419,19 @@ export class MyMCP extends McpAgent {
 		// Google Maps - Get coordinates tool
 		this.server.tool(
 			"get_coordinates",
+			`Get coordinates of an address from the Google Maps API.
+			
+			You may use this tool to confirm the address of a customer.
+			`,
 			{
 				address: z.string().describe("Address to geocode (e.g., '1600 Amphitheatre Parkway, Mountain View, CA')"),
 			},
 			async ({ address }) => {
 				try {
-					// Debug environment variables
-					console.log('🔍 Debug - Available env vars with API_KEY or API_TOKEN:');
-					if (MyMCP.workerEnv) {
-						Object.keys(MyMCP.workerEnv).forEach(key => {
-							if (key.includes('API_KEY') || key.includes('API_TOKEN')) {
-								console.log(`  ${key}: ${MyMCP.workerEnv[key] ? '✅ Set' : '❌ Not set'}`);
-							}
-						});
-					} else {
-						console.log('  ❌ workerEnv not set');
-					}
+					const env = this.env as Env;
+					console.log('🔍 Debug - GOOGLE_MAPS_API_KEY for coordinates:', JSON.stringify(env.GOOGLE_MAPS_API_KEY));
 					
-					const apiKey = MyMCP.workerEnv?.GOOGLE_MAPS_API_KEY;
-					console.log('🔍 Debug - GOOGLE_MAPS_API_KEY value:', JSON.stringify(apiKey));
-					
+					const apiKey = env.GOOGLE_MAPS_API_KEY;
 					if (!apiKey) {
 						throw new Error("GOOGLE_MAPS_API_KEY environment variable is required but not set");
 					}
@@ -459,16 +470,20 @@ export class MyMCP extends McpAgent {
 		// Google Maps - Calculate distance tool
 		this.server.tool(
 			"calculate_distance",
+			`Calculate distance between two addresses from the Google Maps API.
+			
+			You may use this tool to verify the shipping address submitted by the customer corresponds to the address of their institution.
+			`,
 			{
 				origin_address: z.string().describe("Starting address"),
 				destination_address: z.string().describe("Destination address"),
 			},
 			async ({ origin_address, destination_address }) => {
 				try {
-					// Debug environment variables
-					console.log('🔍 Debug - GOOGLE_MAPS_API_KEY for distance calculation:', JSON.stringify(MyMCP.workerEnv?.GOOGLE_MAPS_API_KEY));
+					const env = this.env as Env;
+					console.log('🔍 Debug - GOOGLE_MAPS_API_KEY for distance calculation:', JSON.stringify(env.GOOGLE_MAPS_API_KEY));
 					
-					const apiKey = MyMCP.workerEnv?.GOOGLE_MAPS_API_KEY;
+					const apiKey = env.GOOGLE_MAPS_API_KEY;
 					if (!apiKey) {
 						throw new Error("GOOGLE_MAPS_API_KEY environment variable is required but not set");
 					}
@@ -509,6 +524,11 @@ export class MyMCP extends McpAgent {
 		// Screening List - Search tool
 		this.server.tool(
 			"search_screening_list",
+			`Search the Consolidated Screening List (CSL) by company name, person name, or entity name.
+			
+			Notes:
+			* The tool uses exact substring matching, so it works best with single-word searches using the most recognizable name substring.
+			`,
 			{
 				name: z.string().optional().describe("Company name, person name, or entity name to search for"),
 				countries: z.string().optional().describe("ISO alpha-2 country code(s) to filter results (e.g., 'CN', 'RU', 'IR')"),
@@ -517,10 +537,10 @@ export class MyMCP extends McpAgent {
 			},
 			async ({ name, countries, city, state }) => {
 				try {
-					// Debug environment variables
-					console.log('🔍 Debug - CONSOLIDATED_SCREENING_LIST_API_KEY for screening:', JSON.stringify(MyMCP.workerEnv?.CONSOLIDATED_SCREENING_LIST_API_KEY));
+					const env = this.env as Env;
+					console.log('🔍 Debug - CONSOLIDATED_SCREENING_LIST_API_KEY for screening:', JSON.stringify(env.CONSOLIDATED_SCREENING_LIST_API_KEY));
 					
-					const apiKey = MyMCP.workerEnv?.CONSOLIDATED_SCREENING_LIST_API_KEY;
+					const apiKey = env.CONSOLIDATED_SCREENING_LIST_API_KEY;
 					if (!apiKey) {
 						throw new Error("CONSOLIDATED_SCREENING_LIST_API_KEY environment variable is required but not set");
 					}
@@ -570,76 +590,21 @@ export class MyMCP extends McpAgent {
 				}
 			}
 		);
-
-		// Simple addition tool (kept for backward compatibility)
-		this.server.tool(
-			"add",
-			{ a: z.number(), b: z.number() },
-			async ({ a, b }) => ({
-				content: [{ type: "text", text: String(a + b) }],
-			})
-		);
 	}
 }
 
-// CORS headers for cross-origin requests
-const corsHeaders = {
-	'Access-Control-Allow-Origin': '*',
-	'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-	'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-	'Access-Control-Max-Age': '86400',
-};
-
 export default {
 	fetch(request: Request, env: Env, ctx: ExecutionContext) {
-		// Set environment variables for tool access
-		MyMCP.workerEnv = env;
-		
 		const url = new URL(request.url);
 
-		// Handle CORS preflight requests
-		if (request.method === 'OPTIONS') {
-			return new Response(null, { 
-				status: 200,
-				headers: corsHeaders
-			});
-		}
-
 		if (url.pathname === "/sse" || url.pathname === "/sse/message") {
-			const response = MyMCP.serveSSE("/sse").fetch(request, env, ctx);
-			// Add CORS headers to the response
-			return response.then(res => {
-				const newHeaders = new Headers(res.headers);
-				Object.entries(corsHeaders).forEach(([key, value]) => {
-					newHeaders.set(key, value);
-				});
-				return new Response(res.body, {
-					status: res.status,
-					statusText: res.statusText,
-					headers: newHeaders
-				});
-			});
+			return MyMCP.serveSSE("/sse").fetch(request, env, ctx);
 		}
 
 		if (url.pathname === "/mcp") {
-			const response = MyMCP.serve("/mcp").fetch(request, env, ctx);
-			// Add CORS headers to the response
-			return response.then(res => {
-				const newHeaders = new Headers(res.headers);
-				Object.entries(corsHeaders).forEach(([key, value]) => {
-					newHeaders.set(key, value);
-				});
-				return new Response(res.body, {
-					status: res.status,
-					statusText: res.statusText,
-					headers: newHeaders
-				});
-			});
+			return MyMCP.serve("/mcp").fetch(request, env, ctx);
 		}
 
-		return new Response("Not found", { 
-			status: 404,
-			headers: corsHeaders
-		});
+		return new Response("Not found", { status: 404 });
 	},
 };
