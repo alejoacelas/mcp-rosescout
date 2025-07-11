@@ -14,6 +14,9 @@ export class MyMCP extends McpAgent {
 		version: "1.0.0",
 	});
 
+	// Store environment variables for tool access
+	static workerEnv: any = null;
+
 	async init() {
 		// EuropePMC search by ORCID tool
 		this.server.tool(
@@ -403,7 +406,26 @@ export class MyMCP extends McpAgent {
 			},
 			async ({ address }) => {
 				try {
-					const mapsService = new GoogleMapsService(process.env.GOOGLE_MAPS_API_KEY || "");
+					// Debug environment variables
+					console.log('🔍 Debug - Available env vars with API_KEY or API_TOKEN:');
+					if (MyMCP.workerEnv) {
+						Object.keys(MyMCP.workerEnv).forEach(key => {
+							if (key.includes('API_KEY') || key.includes('API_TOKEN')) {
+								console.log(`  ${key}: ${MyMCP.workerEnv[key] ? '✅ Set' : '❌ Not set'}`);
+							}
+						});
+					} else {
+						console.log('  ❌ workerEnv not set');
+					}
+					
+					const apiKey = MyMCP.workerEnv?.GOOGLE_MAPS_API_KEY;
+					console.log('🔍 Debug - GOOGLE_MAPS_API_KEY value:', JSON.stringify(apiKey));
+					
+					if (!apiKey) {
+						throw new Error("GOOGLE_MAPS_API_KEY environment variable is required but not set");
+					}
+					
+					const mapsService = new GoogleMapsService(apiKey);
 					const coordinates = await mapsService.getCoordinates(address);
 
 					return {
@@ -443,7 +465,15 @@ export class MyMCP extends McpAgent {
 			},
 			async ({ origin_address, destination_address }) => {
 				try {
-					const mapsService = new GoogleMapsService(process.env.GOOGLE_MAPS_API_KEY || "");
+					// Debug environment variables
+					console.log('🔍 Debug - GOOGLE_MAPS_API_KEY for distance calculation:', JSON.stringify(MyMCP.workerEnv?.GOOGLE_MAPS_API_KEY));
+					
+					const apiKey = MyMCP.workerEnv?.GOOGLE_MAPS_API_KEY;
+					if (!apiKey) {
+						throw new Error("GOOGLE_MAPS_API_KEY environment variable is required but not set");
+					}
+					
+					const mapsService = new GoogleMapsService(apiKey);
 					const distance = await mapsService.calculateDistance(origin_address, destination_address);
 
 					return {
@@ -487,7 +517,15 @@ export class MyMCP extends McpAgent {
 			},
 			async ({ name, countries, city, state }) => {
 				try {
-					const screeningService = new ScreeningListService(process.env.CONSOLIDATED_SCREENING_LIST_API_KEY || "");
+					// Debug environment variables
+					console.log('🔍 Debug - CONSOLIDATED_SCREENING_LIST_API_KEY for screening:', JSON.stringify(MyMCP.workerEnv?.CONSOLIDATED_SCREENING_LIST_API_KEY));
+					
+					const apiKey = MyMCP.workerEnv?.CONSOLIDATED_SCREENING_LIST_API_KEY;
+					if (!apiKey) {
+						throw new Error("CONSOLIDATED_SCREENING_LIST_API_KEY environment variable is required but not set");
+					}
+					
+					const screeningService = new ScreeningListService(apiKey);
 					const results = await screeningService.search({
 						name,
 						countries,
@@ -554,6 +592,9 @@ const corsHeaders = {
 
 export default {
 	fetch(request: Request, env: Env, ctx: ExecutionContext) {
+		// Set environment variables for tool access
+		MyMCP.workerEnv = env;
+		
 		const url = new URL(request.url);
 
 		// Handle CORS preflight requests

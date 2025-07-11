@@ -10,7 +10,13 @@ import { readFileSync } from "fs";
 async function testScreeningService() {
   console.log("🔍 Testing Screening List Service...\n");
   
-  const apiKey = process.env.CONSOLIDATED_SCREENING_LIST_API_KEY || "611be0afb6114604b6211da521dd6d5f";
+  const apiKey = process.env.CONSOLIDATED_SCREENING_LIST_API_KEY;
+  if (!apiKey) {
+    console.error("❌ CONSOLIDATED_SCREENING_LIST_API_KEY environment variable is required");
+    console.log("Please set it in your .dev.vars file or environment");
+    process.exit(1);
+  }
+  
   const screeningService = new ScreeningListService(apiKey);
   
   // Test 1: Search for a known entity

@@ -9,7 +9,13 @@ import { GoogleMapsService } from "../src/services/maps.js";
 async function testMapsService() {
   console.log("🗺️  Testing Google Maps Service...\n");
   
-  const apiKey = process.env.GOOGLE_MAPS_API_KEY || "AIzaSyCRfeXrIHOcCq3aHbPf9Rp3E4iqKdlAGzw";
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+  if (!apiKey) {
+    console.error("❌ GOOGLE_MAPS_API_KEY environment variable is required");
+    console.log("Please set it in your .dev.vars file or environment");
+    process.exit(1);
+  }
+  
   const mapsService = new GoogleMapsService(apiKey);
   
   // Test 1: Get coordinates for a well-known address
