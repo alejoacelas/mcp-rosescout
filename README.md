@@ -1,50 +1,149 @@
-# Building a Remote MCP Server on Cloudflare (Without Auth)
+# MCP RoseScout
 
-This example allows you to deploy a remote MCP server that doesn't require authentication on Cloudflare Workers. 
+A simple Model Context Protocol (MCP) server for accessing academic research and compliance data. Built with [FastMCP](https://github.com/punkpeye/fastmcp) for easy demonstration and deployment.
 
-## Get started: 
+## Features
 
-[![Deploy to Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/ai/tree/main/demos/remote-mcp-authless)
+RoseScout provides MCP tools for:
 
-This will deploy your MCP server to a URL like: `remote-mcp-server-authless.<your-account>.workers.dev/sse`
+- **Europe PMC**: Search academic publications by ORCID
+- **NIH Reporter**: Search grants by PI name, organization, or grant number
+- **ORCID**: Get comprehensive researcher profiles
+- **Google Maps**: Geocoding and distance calculations
+- **Screening Lists**: Search U.S. Consolidated Screening List for sanctions/compliance
 
-Alternatively, you can use the command line below to get the remote MCP Server created on your local machine:
+## Quick Start
+
+### Installation
+
 ```bash
-npm create cloudflare@latest -- my-mcp-server --template=cloudflare/ai/demos/remote-mcp-authless
+# Install dependencies
+npm install
 ```
 
-## Customizing your MCP Server
+### Configuration
 
-To add your own [tools](https://developers.cloudflare.com/agents/model-context-protocol/tools/) to the MCP server, define each tool inside the `init()` method of `src/index.ts` using `this.server.tool(...)`. 
+Copy the example environment file and add your API keys:
 
-## Connect to Cloudflare AI Playground
+```bash
+cp env.example .env
+```
 
-You can connect to your MCP server from the Cloudflare AI Playground, which is a remote MCP client:
+Edit `.env` and add your API keys:
 
-1. Go to https://playground.ai.cloudflare.com/
-2. Enter your deployed MCP server URL (`remote-mcp-server-authless.<your-account>.workers.dev/sse`)
-3. You can now use your MCP tools directly from the playground!
+```env
+GOOGLE_MAPS_API_KEY=your_key_here
+CONSOLIDATED_SCREENING_LIST_API_KEY=your_key_here
+```
 
-## Connect Claude Desktop to your MCP server
+**Note**: Europe PMC, NIH Reporter, and ORCID APIs don't require API keys.
 
-You can also connect to your remote MCP server from local MCP clients, by using the [mcp-remote proxy](https://www.npmjs.com/package/mcp-remote). 
+### Running the Server
 
-To connect to your MCP server from Claude Desktop, follow [Anthropic's Quickstart](https://modelcontextprotocol.io/quickstart/user) and within Claude Desktop go to Settings > Developer > Edit Config.
+**For Claude Desktop (stdio mode)**:
+```bash
+npm run dev
+```
 
-Update with this configuration:
+**For HTTP/SSE mode** (for testing or remote access):
+```bash
+npm run dev:http
+# Server will run at http://localhost:8080/mcp
+# SSE endpoint at http://localhost:8080/sse
+```
+
+## Connect to Claude Desktop
+
+Add this configuration to your Claude Desktop config file:
+
+**macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+**Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
 
 ```json
 {
   "mcpServers": {
-    "calculator": {
-      "command": "npx",
-      "args": [
-        "mcp-remote",
-        "http://localhost:8787/sse"  // or remote-mcp-server-authless.your-account.workers.dev/sse
-      ]
+    "rosescout": {
+      "command": "node",
+      "args": ["/absolute/path/to/mcp-rosescout/dist/index.js"],
+      "env": {
+        "GOOGLE_MAPS_API_KEY": "your_key_here",
+        "CONSOLIDATED_SCREENING_LIST_API_KEY": "your_key_here"
+      }
     }
   }
 }
 ```
 
-Restart Claude and you should see the tools become available. 
+Or use `npx tsx` for development:
+
+```json
+{
+  "mcpServers": {
+    "rosescout": {
+      "command": "npx",
+      "args": ["tsx", "/absolute/path/to/mcp-rosescout/src/index.ts"],
+      "env": {
+        "GOOGLE_MAPS_API_KEY": "your_key_here",
+        "CONSOLIDATED_SCREENING_LIST_API_KEY": "your_key_here"
+      }
+    }
+  }
+}
+```
+
+Restart Claude Desktop to see the tools.
+
+## Available Tools
+
+### Europe PMC
+- `search_epmc_by_orcid` - Search publications by ORCID ID
+- `get_publication_details` - Get detailed publication information
+
+### NIH Reporter
+- `search_nih_grants_by_pi_name` - Search grants by PI name
+- `search_nih_grants_by_organization` - Search grants by organization
+- `get_nih_grant_by_number` - Get grant details by project number
+
+### ORCID
+- `get_orcid_profile` - Get comprehensive researcher profile
+
+### Google Maps
+- `get_coordinates` - Geocode an address to coordinates
+- `calculate_distance` - Calculate distance between two addresses
+
+### Screening Lists
+- `search_screening_list` - Search U.S. Consolidated Screening List
+
+## Development
+
+```bash
+# Run in development mode
+npm run dev
+
+# Type check
+npm run type-check
+
+# Format code
+npm run format
+
+# Build for production
+npm run build
+
+# Run production build
+npm start
+```
+
+## API Keys
+
+- **Google Maps API**: Get yours at [Google Cloud Console](https://console.cloud.google.com/)
+- **Screening List API**: Get yours at [Trade.gov Developer Portal](https://developer.trade.gov/)
+
+## Built With
+
+- [FastMCP](https://github.com/punkpeye/fastmcp) - Simple TypeScript MCP framework
+- [Zod](https://github.com/colinhacks/zod) - Schema validation
+- TypeScript
+
+## License
+
+MIT

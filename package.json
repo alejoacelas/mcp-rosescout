@@ -1,25 +1,26 @@
 {
-	"name": "remote-mcp-server-authless",
-	"version": "0.0.0",
-	"private": true,
-	"scripts": {
-		"deploy": "wrangler deploy",
-		"dev": "wrangler dev",
-		"format": "biome format --write",
-		"lint:fix": "biome lint --fix",
-		"start": "wrangler dev",
-		"cf-typegen": "wrangler types",
-		"type-check": "tsc --noEmit"
-	},
-	"dependencies": {
-		"@modelcontextprotocol/sdk": "1.13.1",
-		"agents": "^0.0.100",
-		"zod": "^3.25.67"
-	},
-	"devDependencies": {
-		"@biomejs/biome": "^2.0.6",
-		"@types/node": "^24.0.13",
-		"typescript": "^5.8.3",
-		"wrangler": "^4.24.3"
-	}
+  "name": "mcp-rosescout",
+  "version": "1.0.0",
+  "description": "Research and compliance MCP server for accessing academic publications, grants, and screening lists",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "dev:http": "tsx src/index.ts --http",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "start:http": "node dist/index.js --http",
+    "format": "biome format --write",
+    "lint:fix": "biome lint --fix",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "fastmcp": "^1.0.0",
+    "zod": "^3.25.67"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.0.6",
+    "@types/node": "^24.0.13",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.3"
+  }
 }
