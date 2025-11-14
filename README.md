@@ -1,50 +1,110 @@
-# Building a Remote MCP Server on Cloudflare (Without Auth)
+# RoseScout MCP Server
 
-This example allows you to deploy a remote MCP server that doesn't require authentication on Cloudflare Workers. 
+A simple and functional [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server providing research and compliance tools for academic research.
 
-## Get started: 
+## Features
 
-[![Deploy to Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/ai/tree/main/demos/remote-mcp-authless)
+This server provides tools for:
 
-This will deploy your MCP server to a URL like: `remote-mcp-server-authless.<your-account>.workers.dev/sse`
+- **EuropePMC**: Search academic publications by ORCID
+- **NIH Reporter**: Search grants by PI name, organization, or project number
+- **ORCID**: Retrieve researcher profiles
+- **Google Maps**: Geocode addresses and calculate distances
+- **US Trade Screening**: Search the Consolidated Screening List for entity verification
 
-Alternatively, you can use the command line below to get the remote MCP Server created on your local machine:
+## Installation
+
+1. Install dependencies:
+
 ```bash
-npm create cloudflare@latest -- my-mcp-server --template=cloudflare/ai/demos/remote-mcp-authless
+pip install -r requirements.txt
 ```
 
-## Customizing your MCP Server
+2. Copy `.env.example` to `.env` and add your API keys:
 
-To add your own [tools](https://developers.cloudflare.com/agents/model-context-protocol/tools/) to the MCP server, define each tool inside the `init()` method of `src/index.ts` using `this.server.tool(...)`. 
+```bash
+cp .env.example .env
+```
 
-## Connect to Cloudflare AI Playground
+3. Edit `.env` and add your API keys:
+   - `GOOGLE_MAPS_API_KEY`: Get from [Google Cloud Console](https://developers.google.com/maps/documentation/javascript/get-api-key)
+   - `CONSOLIDATED_SCREENING_LIST_API_KEY`: Get from [Trade.gov](https://www.trade.gov/api-documentation)
 
-You can connect to your MCP server from the Cloudflare AI Playground, which is a remote MCP client:
+## Usage
 
-1. Go to https://playground.ai.cloudflare.com/
-2. Enter your deployed MCP server URL (`remote-mcp-server-authless.<your-account>.workers.dev/sse`)
-3. You can now use your MCP tools directly from the playground!
+### Run Locally
 
-## Connect Claude Desktop to your MCP server
+```bash
+# Run with stdio transport (for Claude Desktop)
+python server.py
 
-You can also connect to your remote MCP server from local MCP clients, by using the [mcp-remote proxy](https://www.npmjs.com/package/mcp-remote). 
+# Or use fastmcp CLI
+fastmcp run server.py
+```
 
-To connect to your MCP server from Claude Desktop, follow [Anthropic's Quickstart](https://modelcontextprotocol.io/quickstart/user) and within Claude Desktop go to Settings > Developer > Edit Config.
+### Run as HTTP Server
 
-Update with this configuration:
+```bash
+fastmcp run server.py --transport http --port 8000
+```
+
+### Connect with Claude Desktop
+
+Add this to your Claude Desktop configuration (`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS):
 
 ```json
 {
   "mcpServers": {
-    "calculator": {
-      "command": "npx",
-      "args": [
-        "mcp-remote",
-        "http://localhost:8787/sse"  // or remote-mcp-server-authless.your-account.workers.dev/sse
-      ]
+    "rosescout": {
+      "command": "python",
+      "args": ["/path/to/mcp-rosescout/server.py"]
     }
   }
 }
 ```
 
-Restart Claude and you should see the tools become available. 
+Or if using uv:
+
+```json
+{
+  "mcpServers": {
+    "rosescout": {
+      "command": "uv",
+      "args": ["run", "--with", "fastmcp", "--with", "httpx", "python", "/path/to/mcp-rosescout/server.py"]
+    }
+  }
+}
+```
+
+## Available Tools
+
+### EuropePMC
+
+- `search_epmc_by_orcid`: Search publications by ORCID ID
+
+### NIH Reporter
+
+- `search_nih_grants_by_pi_name`: Search grants by Principal Investigator name
+- `search_nih_grants_by_organization`: Search grants by organization name
+- `get_nih_grant_by_number`: Get grant details by project number
+
+### ORCID
+
+- `get_orcid_profile`: Get researcher profile from ORCID
+
+### Google Maps
+
+- `get_coordinates`: Geocode an address to coordinates
+- `calculate_distance`: Calculate distance between two addresses
+
+### Screening List
+
+- `search_screening_list`: Search the Consolidated Screening List for entities
+
+## Development
+
+Built with [FastMCP](https://github.com/jlowin/fastmcp), a fast and Pythonic way to build MCP servers.
+
+## License
+
+MIT
